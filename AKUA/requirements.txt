@@ -1,0 +1,6 @@
+rasterio
+pandas
+numpy
+xarray
+joblib
+netCDF4
