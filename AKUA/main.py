@@ -1,7 +1,7 @@
 import os
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
-from core.image_analysis import analyze_folder
+from akua.core.image_analysis import analyze_folder
 from core.visualization import plot_points_map
 import pandas as pd
 from core.extract_points import extract_values
