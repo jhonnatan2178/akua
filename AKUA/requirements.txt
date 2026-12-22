@@ -6,3 +6,7 @@ joblib
 netCDF4
 sentinelsat
 folium
+geopandas
+shapely
+scikit-learn
+earthengine-api
