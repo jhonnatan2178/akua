@@ -62,6 +62,34 @@ pip install pytest
 pytest
 ```
 
+## In development: a model that knows when it is unsure
+
+The question: can a globally trained mixture density network (MDN) tell when it is wrong, in a tropical lagoon it has never seen? The app does not use any of this yet.
+
+```bash
+pip install -r requirements-research.txt
+```
+
+**First experiment.** `akua_global/mdn.py` is trained on GLORIA and tested on unseen data providers. See [experiments/README.md](experiments/README.md) for results. It is slightly better than the other models for chlorophyll-a and suspended solids, but not on the lagoon, and its ranges are too narrow in new places.
+
+**Next: learn from real satellite images.** `akua_global/pair.py` pairs 83,753 field sample days (GEMStat lakes, reservoirs and wetlands, plus the Colombian lagoons) with harmonized Landsat 8/9 and Sentinel-2 images. You need a Google Cloud project with [Earth Engine](https://earthengine.google.com) enabled.
+
+```bash
+python -m akua_global.pair test --project YOUR_PROJECT
+```
+
+This checks 30 samples and saves nothing. If the reflectance values look right, send the full set to your Google Drive:
+
+```bash
+python -m akua_global.pair export --project YOUR_PROJECT
+```
+
+Download the `akua_matchups` folder from Drive when `status` shows every task as completed, then build one table:
+
+```bash
+python -m akua_global.pair join path/to/akua_matchups
+```
+
 ## Earlier desktop version
 
 The `AKUA` folder holds the first version: a Tkinter tool (in Spanish) that searches Google Earth Engine for Sentinel-2 scenes near each sample and runs ACOLITE. It does not run from start to finish. Known gaps:
@@ -80,5 +108,6 @@ The sediment calibration and transfer study for the same lagoon is in [CGSM-TSS-
 ## Data and third-party software
 
 - Training data: Lehmann et al. (2023), GLORIA, *Scientific Data* 10, 100, https://doi.org/10.1038/s41597-023-01973-y. The tables in `data/gloria` are derived from it by band averaging and filtering, under CC BY 4.0.
+- Field samples: UNEP GEMS/Water Global Freshwater Quality Archive v3, https://zenodo.org/records/18459694, CC BY 4.0. `data/gemstat/samples.csv.gz` is a cleaned subset: surface samples from lakes, reservoirs and wetlands since April 2013, one row per station and day. Values beyond a detection limit are removed and listed in `beyond_limit`, so low values are under-represented. Chlorophyll-a is converted to mg/m³.
 - Spectral responses in `akua_global/rsr` come from ACOLITE.
 - `AKUA/EXTERNAL` contains ACOLITE, which is distributed under the GNU General Public License v3. See `LICENCE.txt` in that folder.

@@ -1,0 +1,5 @@
+-r requirements.txt
+jax
+scipy
+earthengine-api
+pytest

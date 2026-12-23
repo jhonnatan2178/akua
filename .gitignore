@@ -1,3 +1,5 @@
 __pycache__/
 .pytest_cache/
 .venv/
+matchups.csv
+akua_matchups/
