@@ -99,13 +99,23 @@ def status(project):
 
 
 def join(folder, samples):
-    """Keep the closest image per sample and sensor. Overlapping tiles repeat an image, so ties go to the fuller box."""
+    """One row per sample and sensor: the closest image that shows open water."""
     files = sorted(Path(folder).glob("akua_pairs_*.csv"))
     if not files:
         sys.exit(f"No akua_pairs_*.csv files in {folder}")
-    d = pd.concat([pd.read_csv(f) for f in files], ignore_index=True).merge(samples, on="sample", validate="many_to_one")
-    d["lag_days"] = (pd.to_datetime(d["image_time"]).dt.normalize() - pd.to_datetime(d["date"])).dt.days
+    d = pd.concat([pd.read_csv(f) for f in files], ignore_index=True)
     d = d[(d["red_count"] >= MIN_PIXELS) & (d["red_median"] > 0)]
+    # Near infrared above both green and red means plants, land or floating algae, even where Fmask says water.
+    plants = d["nir_median"] > d[["green_median", "red_median"]].max(axis=1)
+    print(f"{plants.sum()} of {len(d)} rows look like plants or land and are left out")
+    d = d[~plants]
+    # Overlapping tiles repeat an image with a different atmospheric correction: average them and keep the disagreement.
+    key = ["sample", "sensor", "image_time"]
+    g = d.groupby(key)
+    ratio = (g["red_median"].max() / g["red_median"].min()).rename("red_tile_ratio")
+    d = g.mean(numeric_only=True).join(g.size().rename("tiles")).join(ratio).join(g["image"].first()).reset_index()
+    d = d.merge(samples, on="sample", validate="many_to_one")
+    d["lag_days"] = (pd.to_datetime(d["image_time"]).dt.normalize() - pd.to_datetime(d["date"])).dt.days
     d = d.assign(gap=d["lag_days"].abs()).sort_values(["gap", "red_count"], ascending=[True, False], kind="stable")
     return d.drop_duplicates(["sample", "sensor"]).drop(columns="gap").sort_values(["sample", "sensor"]).reset_index(drop=True)
 

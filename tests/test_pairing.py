@@ -49,14 +49,20 @@ def test_cleaning():
     assert r.tss == 15 and np.isclose(r.chla, 5) and r.beyond_limit == "turbidity" and "secchi" not in d
 
 
-def test_join_keeps_the_closest_image(tmp_path):
-    s = pd.DataFrame({"sample": ["a", "b"], "date": ["2020-01-02"] * 2, "tss": [1., 2.]})
-    row = lambda sample, image, time, red, n, sensor="S30": dict(sample=sample, sensor=sensor, image=image, image_time=time, red_median=red, red_count=n)
-    pd.DataFrame([row("a", "far", "2020-01-01T15:00:00", .1, 9), row("a", "near", "2020-01-02T15:00:00", .1, 6),
-                  row("a", "near_other_tile", "2020-01-02T15:00:00", .1, 9), row("a", "landsat", "2020-01-03T15:00:00", .1, 9, "L30"),
-                  row("b", "negative", "2020-01-02T15:00:00", -.01, 9)]).to_csv(tmp_path / "akua_pairs_1d_000.csv", index=False)
+def test_join(tmp_path):
+    s = pd.DataFrame({"sample": ["a", "b", "c"], "date": ["2020-01-02"] * 3, "tss": [1., 2., 3.]})
+
+    def row(sample, image, time, red, n, nir=.02, sensor="S30"):
+        return dict(sample=sample, sensor=sensor, image=image, image_time=time, green_median=.05, red_median=red, nir_median=nir, red_count=n)
+    pd.DataFrame([row("a", "far", "2020-01-01T15:00:00", .1, 9),
+                  row("a", "tile1", "2020-01-02T15:00:00", .10, 9), row("a", "tile2", "2020-01-02T15:00:00", .12, 9),
+                  row("a", "landsat", "2020-01-03T15:00:00", .1, 9, sensor="L30"),
+                  row("b", "negative", "2020-01-02T15:00:00", -.01, 9),
+                  row("c", "plants", "2020-01-02T15:00:00", .04, 9, nir=.13), row("c", "water", "2020-01-03T15:00:00", .04, 9)]
+                 ).to_csv(tmp_path / "akua_pairs_1d_000.csv", index=False)
     d = pair.join(tmp_path, s)
-    assert list(d["image"]) == ["landsat", "near_other_tile"] and list(d["lag_days"]) == [1, 0]
+    assert list(zip(d["sample"], d["sensor"], d["lag_days"], d["tiles"])) == [("a", "L30", 1, 1), ("a", "S30", 0, 2), ("c", "S30", 1, 1)]
+    assert np.isclose(d["red_median"][1], .11) and np.isclose(d["red_tile_ratio"][1], 1.2)
 
 
 def test_shipped_samples():
